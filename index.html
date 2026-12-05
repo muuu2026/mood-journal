@@ -6,7 +6,6 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#f4ede2" />
   <title>每日心情手帳</title>
-  <!-- 動態產生的專屬手帳 App Icon 與分頁圖示 -->
   <link id="appFavicon" rel="icon" type="image/png" />
   <link id="appTouchIcon" rel="apple-touch-icon" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -190,11 +189,18 @@
       padding: 7px 10px; border-radius: 99px; border: 1.5px solid #e6dcd0;
       background: #fffcf7; cursor: pointer; font-size: 0.88rem; font-weight: 600; color: var(--ink);
       min-width: 0; min-height: 38px;
+      transition: border-color 0.15s, background-color 0.15s;
     }
     .mood-item.active { border-color: var(--selected-ring); background: #f5ede1; }
     .mood-item.edit-mode {
       border-style: dashed; border-color: #b59e88; background: #faf5ed;
-      cursor: default; padding: 5px 8px;
+      cursor: pointer; padding: 5px 8px;
+    }
+    .mood-item.edit-target {
+      border-style: solid;
+      border-color: var(--selected-ring);
+      background: #f3e7d7;
+      box-shadow: 0 0 0 2px rgba(139, 111, 86, 0.18);
     }
     .mood-label-input {
       width: 100%; min-width: 0; border: none; border-bottom: 1.5px solid #b59e88;
@@ -210,8 +216,49 @@
     .mood-color-input::-webkit-color-swatch-wrapper { padding: 0; }
     .mood-color-input::-webkit-color-swatch { border: 1.5px solid rgba(74, 64, 54, 0.25); border-radius: 50%; }
 
-    .edit-hint { font-size: 0.76rem; color: var(--selected-ring); margin: -10px 0 14px; display: flex; justify-content: space-between; align-items: center; }
-    .reset-colors-btn { background: none; border: none; color: var(--ink-light); text-decoration: underline; font-size: 0.75rem; cursor: pointer; }
+    .edit-panel {
+      margin: -8px 0 14px;
+      padding: 9px 11px;
+      border-radius: 12px;
+      background: #faf4eb;
+      border: 1px dashed #d6c5b0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .edit-hint {
+      font-size: 0.76rem; color: var(--selected-ring);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .reset-colors-btn { background: none; border: none; color: var(--ink-light); text-decoration: underline; font-size: 0.75rem; cursor: pointer; padding: 0; }
+
+    .recent-colors-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      padding-top: 4px;
+      border-top: 1px dashed #e4d6c4;
+    }
+    .recent-colors-label {
+      font-size: 0.74rem;
+      color: var(--ink-light);
+      font-weight: 600;
+      margin-right: 2px;
+    }
+    .recent-swatch-btn {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(74, 64, 54, 0.28);
+      padding: 0;
+      cursor: pointer;
+      transition: transform 0.12s;
+      box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.65);
+    }
+    .recent-swatch-btn:active {
+      transform: scale(0.88);
+    }
 
     textarea {
       width: 100%; min-height: 120px; border: 1px solid #e6dcd0; border-radius: 12px;
@@ -286,11 +333,14 @@
           <button type="button" class="edit-colors-btn" id="toggleEditColorsBtn">編輯</button>
         </div>
         <div class="mood-palette" id="moodPalette"></div>
-        <div class="edit-hint" id="editHint" style="display:none;">
-          <span>可修改心情文字，點右側圓點換色</span>
-          <button type="button" class="reset-colors-btn" id="resetColorsBtn">恢復預設</button>
+        <div class="edit-panel" id="editPanel" style="display:none;">
+          <div class="edit-hint">
+            <span>點右側圓點換色，或點下方上次顏色微調</span>
+            <button type="button" class="reset-colors-btn" id="resetColorsBtn">恢復預設</button>
+          </div>
+          <div class="recent-colors-row" id="recentColorsRow"></div>
         </div>
-        <div class="section-label">寫下今天的手帳小記</div>
+        <div class="section-label">寫下今天的心情</div>
         <textarea id="noteInput"></textarea>
         <div class="save-status" id="saveStatus"></div>
       </div>
@@ -315,15 +365,65 @@
 
     const STORAGE_KEY = 'personal_mood_calendar_v1';
     const MOOD_KEY = 'personal_mood_palette_v1';
+    const RECENT_COLORS_KEY = 'personal_mood_recent_colors_v1';
 
     let records = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
     let moods = JSON.parse(localStorage.getItem(MOOD_KEY) || 'null') || JSON.parse(JSON.stringify(DEFAULT_MOODS));
+    let recentColors = JSON.parse(localStorage.getItem(RECENT_COLORS_KEY) || 'null') || DEFAULT_MOODS.map(m => m.color);
     let isEditing = false;
+    let activeEditIdx = 0;
 
     const now = new Date();
     const fmt = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
     const todayKey = fmt(now.getFullYear(), now.getMonth(), now.getDate());
     let curY = now.getFullYear(), curM = now.getMonth(), selKey = todayKey, timer = null;
+
+    function recordRecentColor(hex) {
+      if (!hex) return;
+      const upper = hex.toUpperCase();
+      recentColors = [upper, ...recentColors.filter(c => c.toUpperCase() !== upper)].slice(0, 8);
+      localStorage.setItem(RECENT_COLORS_KEY, JSON.stringify(recentColors));
+      if (isEditing) renderRecentColors();
+    }
+
+    function applyColorToMood(idx, newHex) {
+      const upper = newHex.toUpperCase();
+      const mood = moods[idx];
+      if (!mood) return;
+      mood.color = upper;
+      Object.keys(records).forEach(k => {
+        if (getMoodId(records[k]) === mood.id) {
+          records[k].moodId = mood.id;
+          records[k].color = upper;
+        }
+      });
+      saveAll();
+      renderCalendar();
+    }
+
+    function renderRecentColors() {
+      const row = document.getElementById('recentColorsRow');
+      if (!row) return;
+      row.innerHTML = '<span class="recent-colors-label">上次顏色：</span>';
+      recentColors.forEach(hex => {
+        const swatch = document.createElement('button');
+        swatch.type = 'button';
+        swatch.className = 'recent-swatch-btn';
+        swatch.style.backgroundColor = hex;
+        swatch.title = `套用 ${hex} 並微調`;
+        swatch.addEventListener('click', e => {
+          e.preventDefault();
+          e.stopPropagation();
+          applyColorToMood(activeEditIdx, hex);
+          renderEditor();
+          const colorInputs = document.querySelectorAll('#moodPalette .mood-color-input');
+          if (colorInputs[activeEditIdx]) {
+            colorInputs[activeEditIdx].click();
+          }
+        });
+        row.appendChild(swatch);
+      });
+    }
 
     function mulberry32(seed) {
       return function() {
@@ -413,74 +513,74 @@
       return dataUrl;
     }
 
-    // 自動繪製 512x512 手帳專屬 App Logo（棉紙底紋＋斜向水彩塗鴉＋奶茶格紋紙膠帶＋暗紅圓框印章）
     function generateAppIcon() {
       const size = 512;
       const c = document.createElement('canvas');
       c.width = size; c.height = size;
       const ctx = c.getContext('2d');
 
-      // 1. 米白棉紙圓角背景
       ctx.fillStyle = '#fffdf9';
       ctx.fillRect(0, 0, size, size);
 
-      // 細微點陣紙紋
       ctx.fillStyle = '#dfd3c3';
-      for (let x = 32; x < size; x += 36) {
-        for (let y = 32; y < size; y += 36) {
+      for (let x = 28; x < size; x += 34) {
+        for (let y = 28; y < size; y += 34) {
           ctx.beginPath();
-          ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+          ctx.arc(x, y, 2.1, 0, Math.PI * 2);
           ctx.fill();
         }
       }
 
-      // 2. 中央斜向雙色水彩塗鴉筆觸
+      ctx.save();
+      ctx.translate(318, 268);
+      ctx.rotate(-9 * Math.PI / 180);
+      ctx.strokeStyle = 'rgba(158, 58, 50, 0.30)';
+      ctx.fillStyle = 'rgba(158, 58, 50, 0.32)';
+      ctx.lineCap = 'round';
+
+      ctx.lineWidth = 9;
+      ctx.setLineDash([75, 5, 48, 4, 85, 6, 55, 4]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 108, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.lineWidth = 4.5;
+      ctx.setLineDash([55, 4, 68, 3, 48, 5]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 86, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.setLineDash([]);
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.moveTo(-105, -24); ctx.lineTo(105, -24);
+      ctx.moveTo(-105, 24);  ctx.lineTo(105, 24);
+      ctx.stroke();
+
+      ctx.font = '800 34px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('TODAY', 0, 2);
+
+      ctx.lineWidth = 5.5;
+      ctx.setLineDash([36, 7, 48, 6, 40, 7]);
+      [-42, -14, 14, 42].forEach(offsetY => {
+        ctx.beginPath();
+        ctx.moveTo(116, offsetY);
+        ctx.quadraticCurveTo(155, offsetY + 14, 194, offsetY - 4);
+        ctx.quadraticCurveTo(233, offsetY - 22, 272, offsetY - 8);
+        ctx.stroke();
+      });
+      ctx.restore();
+
       const brushImg = new Image();
       brushImg.onload = () => {
-        ctx.drawImage(brushImg, 66, 86, 380, 380);
-
-        // 3. 頂部奶茶格紋手撕紙膠帶
-        ctx.save();
-        ctx.translate(size / 2, 74);
-        ctx.rotate(-2.5 * Math.PI / 180);
-        ctx.fillStyle = '#bfa486';
-        ctx.fillRect(-115, -28, 230, 56);
-        ctx.strokeStyle = 'rgba(255, 250, 242, 0.55)';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.moveTo(-115, -8); ctx.lineTo(115, -8);
-        ctx.moveTo(-115, 6);  ctx.lineTo(115, 6);
-        ctx.moveTo(-55, -28); ctx.lineTo(-55, 28);
-        ctx.moveTo(55, -28);  ctx.lineTo(55, 28);
-        ctx.stroke();
-        ctx.restore();
-
-        // 4. 右下角暗紅色復古郵戳小印章
-        ctx.save();
-        ctx.translate(384, 386);
-        ctx.rotate(-10 * Math.PI / 180);
-        ctx.strokeStyle = 'rgba(158, 58, 50, 0.85)';
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.arc(0, 0, 52, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(0, 0, 41, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.fillStyle = 'rgba(158, 58, 50, 0.88)';
-        ctx.font = 'bold 22px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('MOOD', 0, 2);
-        ctx.restore();
-
-        // 5. 中央手寫感日期數字
+        ctx.drawImage(brushImg, 56, 72, 390, 390);
         ctx.fillStyle = '#4a4036';
-        ctx.font = 'bold 148px "PingFang TC", "Microsoft JhengHei", sans-serif';
+        ctx.font = 'bold 156px "PingFang TC", "Microsoft JhengHei", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('24', size / 2, size / 2 + 22);
+        ctx.fillText('24', size / 2 - 8, size / 2 + 12);
 
         const iconDataUrl = c.toDataURL('image/png');
         document.getElementById('appFavicon').href = iconDataUrl;
@@ -556,7 +656,8 @@
       const editBtn = document.getElementById('toggleEditColorsBtn');
       editBtn.textContent = isEditing ? '完成' : '編輯';
       editBtn.classList.toggle('editing', isEditing);
-      document.getElementById('editHint').style.display = isEditing ? 'flex' : 'none';
+      document.getElementById('editPanel').style.display = isEditing ? 'flex' : 'none';
+      if (isEditing) renderRecentColors();
 
       const pal = document.getElementById('moodPalette');
       pal.innerHTML = '';
@@ -564,12 +665,25 @@
       moods.forEach((mood, idx) => {
         const item = document.createElement('div');
         if (isEditing) {
-          item.className = 'mood-item edit-mode';
+          item.className = 'mood-item edit-mode' + (idx === activeEditIdx ? ' edit-target' : '');
+          item.addEventListener('click', () => {
+            if (activeEditIdx !== idx) {
+              activeEditIdx = idx;
+              renderEditor();
+            }
+          });
+
           const textInput = document.createElement('input');
           textInput.type = 'text';
           textInput.className = 'mood-label-input';
           textInput.value = mood.label;
           textInput.maxLength = 6;
+          textInput.addEventListener('focus', () => {
+            if (activeEditIdx !== idx) {
+              activeEditIdx = idx;
+              document.querySelectorAll('#moodPalette .mood-item').forEach((el, i) => el.classList.toggle('edit-target', i === idx));
+            }
+          });
           textInput.addEventListener('input', e => {
             mood.label = e.target.value.trim() || DEFAULT_MOODS[idx].label;
             saveAll();
@@ -579,16 +693,16 @@
           colorInput.type = 'color';
           colorInput.className = 'mood-color-input';
           colorInput.value = mood.color;
+          colorInput.addEventListener('click', () => {
+            colorInput.value = mood.color;
+            activeEditIdx = idx;
+            document.querySelectorAll('#moodPalette .mood-item').forEach((el, i) => el.classList.toggle('edit-target', i === idx));
+          });
           colorInput.addEventListener('input', e => {
-            mood.color = e.target.value.toUpperCase();
-            Object.keys(records).forEach(k => {
-              if (getMoodId(records[k]) === mood.id) {
-                records[k].moodId = mood.id;
-                records[k].color = mood.color;
-              }
-            });
-            saveAll();
-            renderCalendar();
+            applyColorToMood(idx, e.target.value);
+          });
+          colorInput.addEventListener('change', e => {
+            recordRecentColor(e.target.value);
           });
 
           item.appendChild(textInput);
@@ -656,7 +770,7 @@
 
     document.getElementById('exportBtn').addEventListener('click', () => {
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([JSON.stringify({ version: 2, moods, records }, null, 2)], { type: 'application/json' }));
+      a.href = URL.createObjectURL(new Blob([JSON.stringify({ version: 2, moods, recentColors, records }, null, 2)], { type: 'application/json' }));
       a.download = `心情手帳備份_${todayKey}.json`;
       a.click();
     });
@@ -671,6 +785,7 @@
           if (confirm('匯入將會合併覆蓋相同日期的紀錄，確定嗎？')) {
             records = { ...records, ...(data.records || data) };
             if (Array.isArray(data.moods)) moods = data.moods;
+            if (Array.isArray(data.recentColors)) recentColors = data.recentColors;
             saveAll(); renderCalendar(); renderEditor(); alert('還原成功！');
           }
         } catch { alert('備份檔格式錯誤'); }
