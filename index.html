@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>每日心情手帳</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --paper-bg: #f4ede2;
+      --card-bg: #fffdf9;
+      --ink: #4a4036;
+      --ink-light: #8c7d70;
+      --line-color: #e6dcd0;
+      --selected-ring: #8b6f56;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; font-family: "PingFang TC", "Microsoft JhengHei", sans-serif; }
+    body {
+      margin: 0; padding: 0; background-color: var(--paper-bg);
+      background-image: radial-gradient(#d5c8b8 1px, transparent 1px);
+      background-size: 18px 18px; color: var(--ink);
+      display: flex; justify-content: center;
+      overflow-x: hidden;
+    }
+    .app-container {
+      width: 100%; max-width: 480px; min-height: 100vh;
+      padding: 34px 16px 44px; display: flex; flex-direction: column; gap: 28px;
+    }
+
+    /* 外層陰影容器 */
+    .journal-card-shell {
+      position: relative;
+      filter: drop-shadow(0 4px 10px rgba(74, 64, 54, 0.08)) drop-shadow(2px 3px 0 rgba(220, 208, 192, 0.55));
+    }
+
+    /* 隨性手剪不規則邊緣的手帳紙卡片 */
+    .journal-card {
+      position: relative;
+      background: var(--card-bg);
+      padding: 30px 20px 22px;
+      border-radius: 18px 24px 20px 26px / 22px 18px 25px 19px;
+      clip-path: polygon(
+        0.8% 1.2%, 24% 0.2%, 52% 0.9%, 79% 0.1%, 99.2% 1.0%,
+        99.8% 28%, 99.1% 56%, 99.9% 82%, 99.0% 98.8%,
+        74% 99.7%, 48% 98.9%, 21% 99.8%, 0.9% 98.9%,
+        0.1% 74%, 0.8% 46%, 0.2% 20%
+      );
+    }
+
+    .journal-card.alt-edge {
+      border-radius: 24px 18px 25px 20px / 19px 23px 18px 24px;
+      clip-path: polygon(
+        1.0% 0.8%, 30% 1.3%, 62% 0.2%, 88% 1.1%, 99.3% 1.4%,
+        98.9% 34%, 99.8% 64%, 99.1% 88%, 99.2% 99.1%,
+        68% 98.8%, 38% 99.7%, 14% 98.9%, 0.7% 99.0%,
+        0.9% 68%, 0.1% 38%, 0.8% 16%
+      );
+    }
+
+    /* 手撕奶茶紙膠帶 */
+    .washi-tape-wrap {
+      position: absolute; top: -18px; left: 50%; transform: translateX(-50%) rotate(-1.2deg);
+      width: 112px; height: 36px; pointer-events: none; z-index: 3;
+      filter: drop-shadow(0 0 1.5px #ffffff) drop-shadow(0 2px 3px rgba(74, 64, 54, 0.16));
+    }
+    .washi-tape-wrap.dots {
+      transform: translateX(-50%) rotate(1.1deg);
+    }
+
+    .washi-tape-plaid {
+      width: 100%; height: 100%;
+      background-color: #bfa486;
+      background-image:
+        repeating-linear-gradient(0deg, transparent, transparent 12px, rgba(255, 250, 242, 0.44) 12px, rgba(255, 250, 242, 0.44) 13px, transparent 13px, transparent 17px, rgba(255, 250, 242, 0.44) 17px, rgba(255, 250, 242, 0.44) 18px, transparent 18px, transparent 34px),
+        repeating-linear-gradient(90deg, transparent, transparent 16px, rgba(255, 250, 242, 0.44) 16px, rgba(255, 250, 242, 0.44) 17px, transparent 17px, transparent 20px, rgba(255, 250, 242, 0.44) 20px, rgba(255, 250, 242, 0.44) 21px, transparent 21px, transparent 38px);
+      clip-path: polygon(
+        3% 4%, 95% 4%, 97% 14%, 93% 34%, 96% 52%, 98% 72%, 100% 90%, 97% 96%,
+        5% 96%, 4% 80%, 6% 62%, 1% 42%, 3% 24%, 1% 10%
+      );
+    }
+
+    .washi-tape-dots {
+      width: 100%; height: 100%;
+      background-color: #bfa486;
+      background-image:
+        radial-gradient(rgba(255, 250, 242, 0.58) 1.4px, transparent 1.5px),
+        radial-gradient(rgba(255, 250, 242, 0.58) 1.4px, transparent 1.5px);
+      background-size: 12px 12px;
+      background-position: 0 0, 6px 6px;
+      clip-path: polygon(
+        2% 4%, 96% 4%, 98% 16%, 94% 38%, 97% 58%, 100% 82%, 97% 96%,
+        4% 96%, 3% 76%, 5% 56%, 1% 36%, 2.5% 18%
+      );
+    }
+
+    /* 月曆頂部列：年份月份絕對置中不移動 */
+    .calendar-header {
+      position: relative;
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1.5px dashed var(--line-color);
+      min-height: 44px;
+    }
+    .month-title {
+      position: absolute; left: 50%; transform: translateX(-50%);
+      font-size: 1.2rem; font-weight: 700; letter-spacing: 1px; white-space: nowrap;
+      pointer-events: none;
+    }
+    .nav-btn {
+      position: relative; z-index: 6;
+      background: #f5efe6; border: 1px solid #e2d7c9; width: 34px; height: 34px;
+      border-radius: 50%; font-size: 0.9rem; color: var(--ink); cursor: pointer; flex-shrink: 0;
+    }
+
+    /* 暗紅色復古郵戳（外層不攔截點擊，僅圓形印章區域可按） */
+    .today-postmark-wrap {
+      position: absolute;
+      top: -4px;
+      right: 2px;
+      z-index: 4;
+      width: 142px;
+      height: 70px;
+      pointer-events: none;
+      transform: rotate(-7deg);
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    .today-postmark-wrap.pressed {
+      transform: rotate(-7deg) scale(0.93);
+    }
+    .today-postmark-wrap svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+    /* 僅覆蓋郵戳圓形的獨立可點擊熱區 */
+    .today-postmark-hit {
+      position: absolute;
+      top: 5px;
+      left: 5px;
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: transparent;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      pointer-events: auto;
+    }
+
+    .weekdays {
+      display: grid; grid-template-columns: repeat(7, 1fr); text-align: center;
+      font-size: 0.8rem; color: var(--ink-light); font-weight: 600; margin-bottom: 8px;
+    }
+    .weekdays div:first-child { color: #c85a48; }
+    .days-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; justify-items: center; }
+
+    .day-cell {
+      width: 100%; max-width: 44px; aspect-ratio: 1 / 1;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.96rem; font-weight: 600; cursor: pointer; position: relative;
+      border-radius: 12px; border: 1.5px solid transparent; user-select: none;
+      transition: transform 0.12s;
+    }
+    .day-cell:active { transform: scale(0.92); }
+    .day-cell.empty { pointer-events: none; }
+    .day-cell.today { border: 1.5px dashed #c4b09b; }
+    .day-cell.selected {
+      border: 1.5px dashed var(--selected-ring);
+      background-color: rgba(139, 111, 86, 0.05);
+    }
+
+    .brush-stroke-img {
+      position: absolute; inset: -4.5px; width: calc(100% + 9px); height: calc(100% + 9px);
+      object-fit: contain; pointer-events: none; z-index: 0;
+    }
+    .day-number {
+      position: relative; z-index: 1;
+      text-shadow: 0 0 6px rgba(255, 253, 249, 0.92);
+    }
+    .note-dot { width: 4px; height: 4px; border-radius: 50%; position: absolute; bottom: 3px; z-index: 1; background: rgba(74, 64, 54, 0.65); }
+
+    .editor-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1.5px dashed var(--line-color);
+    }
+    .selected-date-label { font-size: 1.05rem; font-weight: 700; }
+    .clear-btn { background: none; border: none; color: #c85a48; font-size: 0.8rem; cursor: pointer; text-decoration: underline; }
+    .palette-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .section-label { font-size: 0.85rem; color: var(--ink-light); font-weight: 600; }
+    .section-label::before { content: "✦ "; color: #c4a484; }
+    .edit-colors-btn {
+      background: #f5efe6; border: 1px solid #dfd3c3; border-radius: 99px;
+      padding: 3px 12px; font-size: 0.78rem; font-weight: 600; color: var(--ink); cursor: pointer;
+    }
+    .edit-colors-btn.editing { background: var(--selected-ring); border-color: var(--selected-ring); color: #fff; }
+    .mood-palette { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+
+    .mood-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 7px 10px; border-radius: 99px; border: 1.5px solid #e6dcd0;
+      background: #fffcf7; cursor: pointer; font-size: 0.88rem; font-weight: 600; color: var(--ink);
+      min-width: 0; min-height: 38px;
+    }
+    .mood-item.active { border-color: var(--selected-ring); background: #f5ede1; }
+    .mood-item.edit-mode {
+      border-style: dashed; border-color: #b59e88; background: #faf5ed;
+      cursor: default; padding: 5px 8px;
+    }
+    .mood-label-input {
+      width: 100%; min-width: 0; border: none; border-bottom: 1.5px solid #b59e88;
+      background: transparent; font-size: 0.86rem; font-weight: 600; color: var(--ink);
+      padding: 2px; outline: none;
+    }
+    .swatch-brush-img { width: 22px; height: 20px; flex-shrink: 0; object-fit: contain; }
+    .mood-color-input {
+      -webkit-appearance: none; appearance: none;
+      width: 24px; height: 24px; border: none; background: none;
+      cursor: pointer; padding: 0; flex-shrink: 0;
+    }
+    .mood-color-input::-webkit-color-swatch-wrapper { padding: 0; }
+    .mood-color-input::-webkit-color-swatch { border: 1.5px solid rgba(74, 64, 54, 0.25); border-radius: 50%; }
+
+    .edit-hint { font-size: 0.76rem; color: var(--selected-ring); margin: -10px 0 14px; display: flex; justify-content: space-between; align-items: center; }
+    .reset-colors-btn { background: none; border: none; color: var(--ink-light); text-decoration: underline; font-size: 0.75rem; cursor: pointer; }
+
+    textarea {
+      width: 100%; min-height: 120px; border: 1px solid #e6dcd0; border-radius: 12px;
+      padding: 12px 14px;
+      font-family: "Klee One", "PingFang TC", "Microsoft JhengHei", cursive, sans-serif;
+      font-size: 1.05rem; font-weight: 600; line-height: 1.75; letter-spacing: 0.5px;
+      resize: vertical; outline: none;
+      color: var(--ink); margin-top: 8px; background-color: #fffdf9;
+    }
+    textarea:focus { border-color: #c4b09b; }
+
+    .save-status { text-align: right; font-size: 0.78rem; color: #6b8e78; height: 18px; margin-top: 6px; font-weight: 600; }
+    .backup-section { display: flex; gap: 10px; }
+    .backup-btn {
+      flex: 1; padding: 10px; border-radius: 99px; border: 1.5px dashed #cbbba8;
+      background: #fffdf9; color: var(--ink-light); font-size: 0.84rem; font-weight: 600; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <div class="journal-card-shell">
+      <div class="washi-tape-wrap">
+        <div class="washi-tape-plaid"></div>
+      </div>
+
+      <!-- 暗紅色復古郵戳（放大 TODAY 字樣，且僅圓形範圍可點擊） -->
+      <div class="today-postmark-wrap" id="postmarkWrap">
+        <svg viewBox="0 0 132 64" aria-hidden="true">
+          <defs>
+            <filter id="stamp-ink" x="-5%" y="-5%" width="110%" height="110%">
+              <feTurbulence type="fractalNoise" baseFrequency="0.18" numOctaves="2" seed="3" result="noise" />
+              <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.4" xChannelSelector="R" yChannelSelector="G" />
+            </filter>
+          </defs>
+          <g filter="url(#stamp-ink)" stroke="#9e3a32" fill="none" opacity="0.82">
+            <circle cx="32" cy="32" r="26.5" stroke-width="2.7" stroke-dasharray="28 1.5 18 1 34 1.8 22 1" />
+            <circle cx="32" cy="32" r="21" stroke-width="1.35" stroke-dasharray="20 1.2 26 0.8 18 1.5" />
+            <line x1="6" y1="25.5" x2="58" y2="21.5" stroke-width="1.45" />
+            <line x1="6" y1="40.5" x2="58" y2="36.5" stroke-width="1.45" />
+            <text x="32" y="34.8" fill="#9e3a32" stroke="none" font-size="11.8" font-weight="800" letter-spacing="0.8" text-anchor="middle" transform="rotate(-4.5 32 32)">TODAY</text>
+            <path d="M60 19 Q70 23 80 17 T102 15 T126 11" stroke-width="1.75" stroke-linecap="round" stroke-dasharray="16 2 22 1.5 18 2" />
+            <path d="M61 27 Q71 31 81 25 T103 23 T127 19" stroke-width="1.75" stroke-linecap="round" stroke-dasharray="20 1.5 15 2 20 1.5" />
+            <path d="M61 35 Q71 39 81 33 T103 31 T127 27" stroke-width="1.75" stroke-linecap="round" stroke-dasharray="14 2 24 1.5 16 2" />
+            <path d="M60 43 Q70 47 80 41 T102 39 T126 35" stroke-width="1.75" stroke-linecap="round" stroke-dasharray="18 1.5 19 2 17 1.5" />
+          </g>
+        </svg>
+        <button type="button" class="today-postmark-hit" id="goToday" aria-label="回到今天"></button>
+      </div>
+
+      <div class="journal-card">
+        <div class="calendar-header">
+          <button class="nav-btn" id="prevMonth">◀</button>
+          <span class="month-title" id="monthTitle"></span>
+          <button class="nav-btn" id="nextMonth">▶</button>
+        </div>
+        <div class="weekdays"><div>日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div></div>
+        <div class="days-grid" id="daysGrid"></div>
+      </div>
+    </div>
+
+    <div class="journal-card-shell">
+      <div class="washi-tape-wrap dots">
+        <div class="washi-tape-dots"></div>
+      </div>
+      <div class="journal-card alt-edge">
+        <div class="editor-header">
+          <div class="selected-date-label" id="selectedDateLabel"></div>
+          <button class="clear-btn" id="clearDayBtn">清除這天</button>
+        </div>
+        <div class="palette-header">
+          <div class="section-label">紀錄今天心情</div>
+          <button type="button" class="edit-colors-btn" id="toggleEditColorsBtn">編輯</button>
+        </div>
+        <div class="mood-palette" id="moodPalette"></div>
+        <div class="edit-hint" id="editHint" style="display:none;">
+          <span>可修改心情文字，點右側圓點換色</span>
+          <button type="button" class="reset-colors-btn" id="resetColorsBtn">恢復預設</button>
+        </div>
+        <div class="section-label">寫下今天的手帳小記</div>
+        <textarea id="noteInput"></textarea>
+        <div class="save-status" id="saveStatus"></div>
+      </div>
+    </div>
+
+    <div class="backup-section">
+      <button type="button" class="backup-btn" id="exportBtn">匯出手帳備份 (.json)</button>
+      <button type="button" class="backup-btn" id="importBtn">匯入還原紀錄</button>
+      <input type="file" id="importInput" accept=".json,application/json" style="display:none;" />
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_MOODS = [
+      { id: 'happy', label: '開心', color: '#F68D6F' },
+      { id: 'calm',  label: '平靜', color: '#6BAEE0' },
+      { id: 'love',  label: '幸福', color: '#E873B8' },
+      { id: 'tired', label: '疲憊', color: '#9272D4' },
+      { id: 'sad',   label: '低落', color: '#8CC9A8' },
+      { id: 'angry', label: '煩躁', color: '#D4CC6A' }
+    ];
+
+    const STORAGE_KEY = 'personal_mood_calendar_v1';
+    const MOOD_KEY = 'personal_mood_palette_v1';
+
+    let records = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    let moods = JSON.parse(localStorage.getItem(MOOD_KEY) || 'null') || JSON.parse(JSON.stringify(DEFAULT_MOODS));
+    let isEditing = false;
+
+    const now = new Date();
+    const fmt = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const todayKey = fmt(now.getFullYear(), now.getMonth(), now.getDate());
+    let curY = now.getFullYear(), curM = now.getMonth(), selKey = todayKey, timer = null;
+
+    function mulberry32(seed) {
+      return function() {
+        let t = seed += 0x6D2B79F5;
+        t = Math.imul(t ^ t >>> 15, t | 1);
+        t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }
+
+    function hexToHsl(hex) {
+      const h = (hex || '#F68D6F').replace('#', '');
+      const r = parseInt(h.slice(0,2),16)/255, g = parseInt(h.slice(2,4),16)/255, b = parseInt(h.slice(4,6),16)/255;
+      const max = Math.max(r,g,b), min = Math.min(r,g,b);
+      let H = 0, S = 0, L = (max + min) / 2;
+      if (max !== min) {
+        const d = max - min;
+        S = L > 0.5 ? d / (2 - max - min) : d / (max + min);
+        if (max === r) H = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+        else if (max === g) H = ((b - r) / d + 2) / 6;
+        else H = ((r - g) / d + 4) / 6;
+      }
+      return { h: Math.round(H * 360), s: Math.round(S * 100), l: Math.round(L * 100) };
+    }
+
+    const brushCache = {};
+    function getScribbleGradientDataUrl(hexColor, variantSeed = 1) {
+      const cacheKey = `scribble_bal_${hexColor}_${variantSeed}`;
+      if (brushCache[cacheKey]) return brushCache[cacheKey];
+
+      const size = 128;
+      const canvas = document.createElement('canvas');
+      canvas.width = size; canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const rand = mulberry32(variantSeed * 733 + parseInt(hexColor.replace('#',''), 16));
+      const { h: hue, s: sat, l: lig } = hexToHsl(hexColor);
+
+      ctx.save();
+      ctx.translate(size / 2, size / 2);
+      ctx.rotate((-38 + (rand() - 0.5) * 10) * Math.PI / 180);
+
+      const passCount = 28;
+      const span = 98;
+      for (let i = 0; i < passCount; i++) {
+        const progress = (i / (passCount - 1)) * 2 - 1;
+        const y = progress * (span * 0.44) + (rand() - 0.5) * 2.2;
+        const baseHalfW = Math.sqrt(Math.max(0, 1 - progress * progress * 0.84)) * (span * 0.55);
+        const leftLen = baseHalfW * (0.79 + rand() * 0.34);
+        const rightLen = baseHalfW * (0.79 + rand() * 0.34);
+
+        ctx.beginPath();
+        ctx.moveTo(-leftLen, y);
+        ctx.quadraticCurveTo(0, y + (rand() - 0.5) * 3.0, rightLen, y + (rand() - 0.5) * 2.2);
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 4.5 + rand() * 2.7;
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.88)';
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      ctx.globalCompositeOperation = 'destination-out';
+      for (let g = 0; g < 180; g++) {
+        const gx = 9 + rand() * (size - 18);
+        const gy = 9 + rand() * (size - 18);
+        ctx.fillStyle = `rgba(0, 0, 0, ${(0.1 + rand() * 0.22).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(gx, gy, 0.5 + rand() * 1.0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.globalCompositeOperation = 'source-in';
+      const grad = ctx.createLinearGradient(0, 10, 0, size - 10);
+      const topHue = hue;
+      const botHue = (hue + 26 + 360) % 360;
+      const botLig = Math.min(86, lig + 14);
+
+      grad.addColorStop(0,   `hsla(${topHue}, ${sat}%, ${lig}%, 0.62)`);
+      grad.addColorStop(0.5, `hsla(${(hue + 13) % 360}, ${sat}%, ${Math.min(82, lig + 7)}%, 0.48)`);
+      grad.addColorStop(1,   `hsla(${botHue}, ${sat}%, ${botLig}%, 0.36)`);
+
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+      ctx.globalCompositeOperation = 'source-over';
+
+      const dataUrl = canvas.toDataURL('image/png');
+      brushCache[cacheKey] = dataUrl;
+      return dataUrl;
+    }
+
+    function getMoodId(rec) {
+      if (!rec) return '';
+      if (rec.moodId) return rec.moodId;
+      const m = moods.find(x => x.color.toUpperCase() === (rec.color || '').toUpperCase());
+      return m ? m.id : '';
+    }
+
+    function getColor(rec) {
+      if (!rec) return '';
+      const id = getMoodId(rec);
+      const found = moods.find(x => x.id === id);
+      return found ? found.color : (rec.color || '');
+    }
+
+    function saveAll() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+      localStorage.setItem(MOOD_KEY, JSON.stringify(moods));
+      const el = document.getElementById('saveStatus');
+      el.textContent = '✎ 已寫入手帳';
+      clearTimeout(timer);
+      timer = setTimeout(() => el.textContent = '', 1600);
+    }
+
+    function renderCalendar() {
+      document.getElementById('monthTitle').textContent = `${curY}年 ${curM + 1}月`;
+      const grid = document.getElementById('daysGrid');
+      grid.innerHTML = '';
+      const firstDay = new Date(curY, curM, 1).getDay();
+      const totalDays = new Date(curY, curM + 1, 0).getDate();
+
+      for (let i = 0; i < firstDay; i++) grid.appendChild(Object.assign(document.createElement('div'), { className: 'day-cell empty' }));
+
+      for (let d = 1; d <= totalDays; d++) {
+        const key = fmt(curY, curM, d);
+        const cell = document.createElement('div');
+        cell.className = 'day-cell' + (key === todayKey ? ' today' : '') + (key === selKey ? ' selected' : '');
+        const rec = records[key];
+        const color = getColor(rec);
+
+        if (color) {
+          const img = document.createElement('img');
+          img.className = 'brush-stroke-img';
+          img.src = getScribbleGradientDataUrl(color, (d % 6) + 1);
+          img.alt = '';
+          cell.appendChild(img);
+        }
+
+        const num = Object.assign(document.createElement('span'), { className: 'day-number', textContent: d });
+        cell.appendChild(num);
+        if (rec && rec.note && rec.note.trim()) cell.appendChild(Object.assign(document.createElement('span'), { className: 'note-dot' }));
+
+        cell.onclick = () => { selKey = key; renderCalendar(); renderEditor(); };
+        grid.appendChild(cell);
+      }
+    }
+
+    function renderEditor() {
+      const [y, m, d] = selKey.split('-');
+      const wd = ['日','一','二','三','四','五','六'][new Date(y, m - 1, d).getDay()];
+      document.getElementById('selectedDateLabel').textContent = `${+y}年${+m}月${+d}日（週${wd}）`;
+
+      const rec = records[selKey] || { moodId: '', color: '', note: '' };
+      const selId = getMoodId(rec);
+      const editBtn = document.getElementById('toggleEditColorsBtn');
+      editBtn.textContent = isEditing ? '完成' : '編輯';
+      editBtn.classList.toggle('editing', isEditing);
+      document.getElementById('editHint').style.display = isEditing ? 'flex' : 'none';
+
+      const pal = document.getElementById('moodPalette');
+      pal.innerHTML = '';
+
+      moods.forEach((mood, idx) => {
+        const item = document.createElement('div');
+        if (isEditing) {
+          item.className = 'mood-item edit-mode';
+          const textInput = document.createElement('input');
+          textInput.type = 'text';
+          textInput.className = 'mood-label-input';
+          textInput.value = mood.label;
+          textInput.maxLength = 6;
+          textInput.addEventListener('input', e => {
+            mood.label = e.target.value.trim() || DEFAULT_MOODS[idx].label;
+            saveAll();
+          });
+
+          const colorInput = document.createElement('input');
+          colorInput.type = 'color';
+          colorInput.className = 'mood-color-input';
+          colorInput.value = mood.color;
+          colorInput.addEventListener('input', e => {
+            mood.color = e.target.value.toUpperCase();
+            Object.keys(records).forEach(k => {
+              if (getMoodId(records[k]) === mood.id) {
+                records[k].moodId = mood.id;
+                records[k].color = mood.color;
+              }
+            });
+            saveAll();
+            renderCalendar();
+          });
+
+          item.appendChild(textInput);
+          item.appendChild(colorInput);
+        } else {
+          item.className = 'mood-item' + (selId === mood.id ? ' active' : '');
+          const swatchUrl = getScribbleGradientDataUrl(mood.color, idx + 1);
+          item.innerHTML = `<span style="display:flex;align-items:center;gap:6px;overflow:hidden;"><img class="swatch-brush-img" src="${swatchUrl}" alt=""><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${mood.label}</span></span>`;
+          item.addEventListener('click', () => {
+            if (!records[selKey]) records[selKey] = { moodId: '', color: '', note: '' };
+            const toggleOff = selId === mood.id;
+            records[selKey].moodId = toggleOff ? '' : mood.id;
+            records[selKey].color = toggleOff ? '' : mood.color;
+            if (!records[selKey].moodId && !records[selKey].note.trim()) delete records[selKey];
+            saveAll();
+            renderCalendar();
+            renderEditor();
+          });
+        }
+        pal.appendChild(item);
+      });
+
+      document.getElementById('noteInput').value = rec.note || '';
+    }
+
+    document.getElementById('toggleEditColorsBtn').addEventListener('click', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      isEditing = !isEditing;
+      renderEditor();
+    });
+
+    document.getElementById('resetColorsBtn').addEventListener('click', e => {
+      e.preventDefault();
+      if (confirm('恢復預設心情文字與顏色？')) {
+        moods = JSON.parse(JSON.stringify(DEFAULT_MOODS));
+        saveAll(); renderCalendar(); renderEditor();
+      }
+    });
+
+    document.getElementById('noteInput').addEventListener('input', e => {
+      if (!records[selKey]) records[selKey] = { moodId: '', color: '', note: '' };
+      records[selKey].note = e.target.value;
+      if (!records[selKey].moodId && !records[selKey].color && !records[selKey].note.trim()) delete records[selKey];
+      saveAll(); renderCalendar();
+    });
+
+    document.getElementById('clearDayBtn').addEventListener('click', () => {
+      if (records[selKey] && confirm(`確定清除 ${selKey} 的紀錄？`)) { delete records[selKey]; saveAll(); renderCalendar(); renderEditor(); }
+    });
+    document.getElementById('prevMonth').addEventListener('click', () => { if (--curM < 0) { curM = 11; curY--; } renderCalendar(); });
+    document.getElementById('nextMonth').addEventListener('click', () => { if (++curM > 11) { curM = 0; curY++; } renderCalendar(); });
+
+    const goTodayBtn = document.getElementById('goToday');
+    const postmarkWrap = document.getElementById('postmarkWrap');
+    goTodayBtn.addEventListener('pointerdown', () => postmarkWrap.classList.add('pressed'));
+    goTodayBtn.addEventListener('pointerup', () => postmarkWrap.classList.remove('pressed'));
+    goTodayBtn.addEventListener('pointerleave', () => postmarkWrap.classList.remove('pressed'));
+    goTodayBtn.addEventListener('click', () => {
+      const t = new Date();
+      curY = t.getFullYear(); curM = t.getMonth();
+      selKey = fmt(curY, curM, t.getDate());
+      renderCalendar(); renderEditor();
+    });
+
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify({ version: 2, moods, records }, null, 2)], { type: 'application/json' }));
+      a.download = `心情手帳備份_${todayKey}.json`;
+      a.click();
+    });
+    const imp = document.getElementById('importInput');
+    document.getElementById('importBtn').addEventListener('click', () => imp.click());
+    imp.addEventListener('change', e => {
+      const file = e.target.files[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (confirm('匯入將會合併覆蓋相同日期的紀錄，確定嗎？')) {
+            records = { ...records, ...(data.records || data) };
+            if (Array.isArray(data.moods)) moods = data.moods;
+            saveAll(); renderCalendar(); renderEditor(); alert('還原成功！');
+          }
+        } catch { alert('備份檔格式錯誤'); }
+        imp.value = '';
+      };
+      reader.readAsText(file);
+    });
+
+    renderCalendar();
+    renderEditor();
+  </script>
+</body>
+</html>
