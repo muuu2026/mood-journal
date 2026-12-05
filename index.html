@@ -3,8 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#f4ede2" />
   <title>每日心情手帳</title>
+  <!-- 動態產生的專屬手帳 App Icon 與分頁圖示 -->
+  <link id="appFavicon" rel="icon" type="image/png" />
+  <link id="appTouchIcon" rel="apple-touch-icon" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&display=swap" rel="stylesheet">
@@ -29,14 +33,10 @@
       width: 100%; max-width: 480px; min-height: 100vh;
       padding: 34px 16px 44px; display: flex; flex-direction: column; gap: 28px;
     }
-
-    /* 外層陰影容器 */
     .journal-card-shell {
       position: relative;
       filter: drop-shadow(0 4px 10px rgba(74, 64, 54, 0.08)) drop-shadow(2px 3px 0 rgba(220, 208, 192, 0.55));
     }
-
-    /* 隨性手剪不規則邊緣的手帳紙卡片 */
     .journal-card {
       position: relative;
       background: var(--card-bg);
@@ -49,7 +49,6 @@
         0.1% 74%, 0.8% 46%, 0.2% 20%
       );
     }
-
     .journal-card.alt-edge {
       border-radius: 24px 18px 25px 20px / 19px 23px 18px 24px;
       clip-path: polygon(
@@ -59,8 +58,6 @@
         0.9% 68%, 0.1% 38%, 0.8% 16%
       );
     }
-
-    /* 手撕奶茶紙膠帶 */
     .washi-tape-wrap {
       position: absolute; top: -18px; left: 50%; transform: translateX(-50%) rotate(-1.2deg);
       width: 112px; height: 36px; pointer-events: none; z-index: 3;
@@ -69,7 +66,6 @@
     .washi-tape-wrap.dots {
       transform: translateX(-50%) rotate(1.1deg);
     }
-
     .washi-tape-plaid {
       width: 100%; height: 100%;
       background-color: #bfa486;
@@ -81,7 +77,6 @@
         5% 96%, 4% 80%, 6% 62%, 1% 42%, 3% 24%, 1% 10%
       );
     }
-
     .washi-tape-dots {
       width: 100%; height: 100%;
       background-color: #bfa486;
@@ -95,8 +90,6 @@
         4% 96%, 3% 76%, 5% 56%, 1% 36%, 2.5% 18%
       );
     }
-
-    /* 月曆頂部列：年份月份絕對置中不移動 */
     .calendar-header {
       position: relative;
       display: flex; justify-content: space-between; align-items: center;
@@ -113,8 +106,6 @@
       background: #f5efe6; border: 1px solid #e2d7c9; width: 34px; height: 34px;
       border-radius: 50%; font-size: 0.9rem; color: var(--ink); cursor: pointer; flex-shrink: 0;
     }
-
-    /* 暗紅色復古郵戳（外層不攔截點擊，僅圓形印章區域可按） */
     .today-postmark-wrap {
       position: absolute;
       top: -4px;
@@ -134,7 +125,6 @@
       height: 100%;
       overflow: visible;
     }
-    /* 僅覆蓋郵戳圓形的獨立可點擊熱區 */
     .today-postmark-hit {
       position: absolute;
       top: 5px;
@@ -148,7 +138,6 @@
       cursor: pointer;
       pointer-events: auto;
     }
-
     .weekdays {
       display: grid; grid-template-columns: repeat(7, 1fr); text-align: center;
       font-size: 0.8rem; color: var(--ink-light); font-weight: 600; margin-bottom: 8px;
@@ -170,7 +159,6 @@
       border: 1.5px dashed var(--selected-ring);
       background-color: rgba(139, 111, 86, 0.05);
     }
-
     .brush-stroke-img {
       position: absolute; inset: -4.5px; width: calc(100% + 9px); height: calc(100% + 9px);
       object-fit: contain; pointer-events: none; z-index: 0;
@@ -250,7 +238,6 @@
         <div class="washi-tape-plaid"></div>
       </div>
 
-      <!-- 暗紅色復古郵戳（放大 TODAY 字樣，且僅圓形範圍可點擊） -->
       <div class="today-postmark-wrap" id="postmarkWrap">
         <svg viewBox="0 0 132 64" aria-hidden="true">
           <defs>
@@ -425,6 +412,83 @@
       brushCache[cacheKey] = dataUrl;
       return dataUrl;
     }
+
+    // 自動繪製 512x512 手帳專屬 App Logo（棉紙底紋＋斜向水彩塗鴉＋奶茶格紋紙膠帶＋暗紅圓框印章）
+    function generateAppIcon() {
+      const size = 512;
+      const c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      const ctx = c.getContext('2d');
+
+      // 1. 米白棉紙圓角背景
+      ctx.fillStyle = '#fffdf9';
+      ctx.fillRect(0, 0, size, size);
+
+      // 細微點陣紙紋
+      ctx.fillStyle = '#dfd3c3';
+      for (let x = 32; x < size; x += 36) {
+        for (let y = 32; y < size; y += 36) {
+          ctx.beginPath();
+          ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // 2. 中央斜向雙色水彩塗鴉筆觸
+      const brushImg = new Image();
+      brushImg.onload = () => {
+        ctx.drawImage(brushImg, 66, 86, 380, 380);
+
+        // 3. 頂部奶茶格紋手撕紙膠帶
+        ctx.save();
+        ctx.translate(size / 2, 74);
+        ctx.rotate(-2.5 * Math.PI / 180);
+        ctx.fillStyle = '#bfa486';
+        ctx.fillRect(-115, -28, 230, 56);
+        ctx.strokeStyle = 'rgba(255, 250, 242, 0.55)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(-115, -8); ctx.lineTo(115, -8);
+        ctx.moveTo(-115, 6);  ctx.lineTo(115, 6);
+        ctx.moveTo(-55, -28); ctx.lineTo(-55, 28);
+        ctx.moveTo(55, -28);  ctx.lineTo(55, 28);
+        ctx.stroke();
+        ctx.restore();
+
+        // 4. 右下角暗紅色復古郵戳小印章
+        ctx.save();
+        ctx.translate(384, 386);
+        ctx.rotate(-10 * Math.PI / 180);
+        ctx.strokeStyle = 'rgba(158, 58, 50, 0.85)';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 52, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 41, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(158, 58, 50, 0.88)';
+        ctx.font = 'bold 22px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('MOOD', 0, 2);
+        ctx.restore();
+
+        // 5. 中央手寫感日期數字
+        ctx.fillStyle = '#4a4036';
+        ctx.font = 'bold 148px "PingFang TC", "Microsoft JhengHei", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('24', size / 2, size / 2 + 22);
+
+        const iconDataUrl = c.toDataURL('image/png');
+        document.getElementById('appFavicon').href = iconDataUrl;
+        document.getElementById('appTouchIcon').href = iconDataUrl;
+      };
+      brushImg.src = getScribbleGradientDataUrl('#F68D6F', 2);
+    }
+    generateAppIcon();
 
     function getMoodId(rec) {
       if (!rec) return '';
